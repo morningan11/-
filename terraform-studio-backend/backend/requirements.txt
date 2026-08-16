@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+numpy>=1.26
+noise>=1.2.2
+numpy-stl>=3.1.1
+trimesh>=4.0
+openai>=1.30
+python-dotenv>=1.0
+pydantic>=2.6

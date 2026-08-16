@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地形塑造 TerraForm Studio · AI 地形生成教学工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Noto+Serif+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --ink-900:#0E1A22;
+    --ink-800:#152530;
+    --ink-700:#1D323F;
+    --line:#3A5560;
+    --line-soft:#2A4149;
+    --paper:#F3EEE1;
+    --paper-dim:#E7E0CE;
+    --elev-low:#4C7A5E;
+    --elev-mid:#C6A15B;
+    --elev-high:#ECE6D8;
+    --accent:#E8622C;
+    --accent-soft:#f2895f;
+    --text-main:#EAF0EE;
+    --text-soft:#93ACB3;
+    --text-faint:#5E7A82;
+
+    --font-display:'Fraunces','Noto Serif SC',serif;
+    --font-body:'IBM Plex Sans','Noto Sans SC',sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--ink-900);
+    color:var(--text-main);
+    font-family:var(--font-body);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--accent);color:var(--ink-900);}
+
+  a{color:inherit;}
+  img,svg{display:block;max-width:100%;}
+
+  :focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:3px;
+  }
+
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:0 32px;
+  }
+
+  /* ---------- background texture ---------- */
+  .bg-grid{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:0;
+    background-image:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+    background-size:64px 64px;
+    opacity:.18;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 90%);
+  }
+
+  /* ---------- nav ---------- */
+  header{
+    position:sticky;
+    top:0;
+    z-index:50;
+    background:rgba(14,26,34,.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  nav{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:18px 32px;
+    max-width:1180px;
+    margin:0 auto;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:var(--font-display);
+    font-size:19px;
+    letter-spacing:.01em;
+  }
+  .brand-mark{
+    width:30px;height:30px;
+    flex-shrink:0;
+  }
+  .brand small{
+    display:block;
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:.16em;
+    color:var(--text-faint);
+    font-weight:400;
+    text-transform:uppercase;
+    margin-top:2px;
+  }
+  .nav-links{
+    display:flex;
+    gap:36px;
+    font-size:14.5px;
+    color:var(--text-soft);
+  }
+  .nav-links a{
+    text-decoration:none;
+    position:relative;
+    padding:4px 0;
+    transition:color .2s ease;
+  }
+  .nav-links a:hover{color:var(--text-main);}
+  .nav-cta{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--accent);
+    color:#1a0d05;
+    font-weight:600;
+    font-size:14px;
+    padding:10px 18px;
+    border-radius:3px;
+    text-decoration:none;
+    transition:background .2s ease, transform .2s ease;
+  }
+  .nav-cta:hover{background:var(--accent-soft); transform:translateY(-1px);}
+  .nav-toggle{display:none;}
+
+  @media (max-width:860px){
+    .nav-links{display:none;}
+  }
+
+  /* ---------- connection bar ---------- */
+  .conn-bar{
+    background:var(--ink-800);
+    border-bottom:1px solid var(--line-soft);
+    position:relative; z-index:1;
+  }
+  .conn-bar-inner{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    padding:9px 32px;
+    max-width:1180px;
+    margin:0 auto;
+    flex-wrap:wrap;
+  }
+  .conn-dot{
+    width:7px;height:7px;
+    border-radius:50%;
+    background:var(--text-faint);
+    flex-shrink:0;
+    transition:background .2s ease;
+  }
+  .conn-dot.online{background:var(--elev-low); box-shadow:0 0 0 3px rgba(76,122,94,.25);}
+  .conn-dot.offline{background:#c0503a; box-shadow:0 0 0 3px rgba(192,80,58,.2);}
+  .conn-dot.checking{background:var(--elev-mid); box-shadow:0 0 0 3px rgba(198,161,91,.2);}
+  .conn-label{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:var(--text-soft);
+    white-space:nowrap;
+  }
+  .conn-bar input{
+    background:var(--ink-900);
+    border:1px solid var(--line-soft);
+    color:var(--text-main);
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    padding:5px 10px;
+    border-radius:3px;
+    width:220px;
+  }
+  .conn-bar button{
+    background:none;
+    border:1px solid var(--line-soft);
+    color:var(--text-soft);
+    font-family:var(--font-body);
+    font-size:11.5px;
+    padding:5px 12px;
+    border-radius:3px;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  .conn-bar button:hover{border-color:var(--accent-soft); color:var(--text-main);}
+  .conn-hint{
+    font-size:11px;
+    color:var(--text-faint);
+    margin-left:auto;
+  }
+  @media (max-width:860px){
+    .conn-hint{display:none;}
+    .conn-bar input{width:150px;}
+  }
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative;
+    z-index:1;
+    padding:88px 0 80px;
+  }
+  .hero-grid{
+    display:grid;
+    grid-template-columns:1.05fr .95fr;
+    gap:56px;
+    align-items:center;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--accent-soft);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:22px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:22px;height:1px;
+    background:var(--accent-soft);
+  }
+  h1{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(34px, 4.4vw, 54px);
+    line-height:1.18;
+    margin:0 0 22px;
+    letter-spacing:-.01em;
+  }
+  h1 em{
+    font-style:italic;
+    font-weight:500;
+    color:var(--elev-mid);
+  }
+  .hero-sub{
+    font-size:16.5px;
+    color:var(--text-soft);
+    max-width:520px;
+    margin:0 0 36px;
+  }
+
+  /* input console */
+  .console{
+    background:var(--paper);
+    color:var(--ink-900);
+    border-radius:6px;
+    padding:22px;
+    box-shadow:0 24px 60px -20px rgba(0,0,0,.55);
+    border:1px solid #d8cfb4;
+  }
+  .console-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+  }
+  .console-head span{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:#6b6250;
+  }
+  .console-dots{display:flex;gap:6px;}
+  .console-dots i{
+    width:7px;height:7px;border-radius:50%;
+    background:#c9bfa1;display:block;
+  }
+  textarea{
+    width:100%;
+    min-height:88px;
+    resize:vertical;
+    border:1px solid #d3c8a8;
+    background:#fbf8f0;
+    border-radius:4px;
+    padding:14px 16px;
+    font-family:var(--font-body);
+    font-size:15px;
+    color:var(--ink-900);
+    line-height:1.55;
+  }
+  textarea::placeholder{color:#9a8f72;}
+
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:14px 0 18px;
+  }
+  .chip{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    background:#fbf8f0;
+    border:1px solid #d3c8a8;
+    color:#5a5240;
+    padding:7px 12px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:all .18s ease;
+  }
+  .chip:hover, .chip.active{
+    background:var(--ink-900);
+    border-color:var(--ink-900);
+    color:var(--paper);
+  }
+
+  .console-foot{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .gen-btn{
+    background:var(--ink-900);
+    color:var(--paper);
+    border:none;
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:14.5px;
+    padding:13px 22px;
+    border-radius:4px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    transition:background .2s ease, transform .2s ease;
+  }
+  .gen-btn:hover{background:#2a4652; transform:translateY(-1px);}
+  .gen-btn:active{transform:translateY(0);}
+  .gen-btn svg{width:15px;height:15px;}
+
+  .meta-row{
+    display:flex;
+    gap:18px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:#8a806a;
+  }
+
+  .hero-tags{
+    display:flex;
+    gap:22px;
+    margin-top:22px;
+    flex-wrap:wrap;
+  }
+  .hero-tags div{
+    font-size:12.5px;
+    color:var(--text-faint);
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .hero-tags div::before{
+    content:"";
+    width:5px;height:5px;
+    background:var(--elev-mid);
+    border-radius:50%;
+  }
+
+  /* ---------- contour art (signature element) ---------- */
+  .art-panel{
+    position:relative;
+  }
+  .art-frame{
+    background:var(--ink-800);
+    border:1px solid var(--line-soft);
+    border-radius:6px;
+    padding:22px 22px 18px;
+  }
+  .art-frame-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+  }
+  .art-frame-head span{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+  }
+  #readout{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--elev-mid);
+    letter-spacing:.02em;
+  }
+  .contour-svg{width:100%;height:auto;}
+  .contour-path{
+    fill:none;
+    stroke-width:1.1;
+    stroke-linejoin:round;
+  }
+  .legend{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px solid var(--line-soft);
+  }
+  .legend-bar{
+    flex:1;
+    height:6px;
+    border-radius:3px;
+    background:linear-gradient(90deg, var(--elev-low), var(--elev-mid) 55%, var(--elev-high));
+  }
+  .legend span{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--text-faint);
+    white-space:nowrap;
+  }
+
+  /* ---------- section shared ---------- */
+  section{position:relative; z-index:1;}
+  .section-head{
+    max-width:640px;
+    margin:0 0 46px;
+  }
+  .section-head .eyebrow{margin-bottom:14px;}
+  .section-head h2{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(26px,3vw,36px);
+    margin:0 0 14px;
+    line-height:1.25;
+  }
+  .section-head p{
+    color:var(--text-soft);
+    font-size:15.5px;
+    margin:0;
+  }
+
+  /* ---------- process ---------- */
+  .process{padding:100px 0 20px;}
+  .process-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1px;
+    background:var(--line-soft);
+    border:1px solid var(--line-soft);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .process-card{
+    background:var(--ink-800);
+    padding:34px 28px;
+  }
+  .process-num{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--accent-soft);
+    margin-bottom:22px;
+  }
+  .process-card h3{
+    font-family:var(--font-display);
+    font-size:20px;
+    font-weight:600;
+    margin:0 0 10px;
+  }
+  .process-card p{
+    color:var(--text-soft);
+    font-size:14.5px;
+    margin:0;
+  }
+
+  /* ---------- precision ---------- */
+  .precision{padding:100px 0;}
+  .precision-layout{
+    display:grid;
+    grid-template-columns:.85fr 1.15fr;
+    gap:56px;
+    align-items:start;
+  }
+  .spec-table{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--ink-800);
+    border:1px solid var(--line-soft);
+    border-radius:6px;
+    overflow:hidden;
+    font-size:14px;
+  }
+  .spec-table tr{border-bottom:1px solid var(--line-soft);}
+  .spec-table tr:last-child{border-bottom:none;}
+  .spec-table td{padding:16px 20px;}
+  .spec-table td:first-child{
+    color:var(--text-faint);
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.04em;
+    width:42%;
+  }
+  .spec-table td:last-child{color:var(--text-main);}
+  .spec-table .hi{color:var(--elev-mid); font-family:var(--font-mono);}
+
+  .precision-text h2{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(26px,3vw,34px);
+    margin:0 0 18px;
+    line-height:1.3;
+  }
+  .precision-text p{
+    color:var(--text-soft);
+    font-size:15.5px;
+    margin:0 0 16px;
+  }
+  .precision-list{
+    list-style:none;
+    padding:0;
+    margin:24px 0 0;
+    display:grid;
+    gap:14px;
+  }
+  .precision-list li{
+    display:flex;
+    gap:12px;
+    font-size:14.5px;
+    color:var(--text-main);
+  }
+  .precision-list li::before{
+    content:"▲";
+    color:var(--elev-mid);
+    font-size:10px;
+    margin-top:5px;
+    flex-shrink:0;
+  }
+
+  /* ---------- scenarios ---------- */
+  .scenarios{padding:20px 0 100px;}
+  .scenario-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:22px;
+  }
+  .scenario-card{
+    background:var(--paper);
+    color:var(--ink-900);
+    border-radius:6px;
+    padding:28px 26px;
+    position:relative;
+    overflow:hidden;
+    min-height:200px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+  }
+  .scenario-card .tag{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:#8a7f5f;
+    margin-bottom:10px;
+  }
+  .scenario-card h3{
+    font-family:var(--font-display);
+    font-size:19px;
+    font-weight:600;
+    margin:0 0 8px;
+  }
+  .scenario-card p{
+    font-size:13.5px;
+    color:#5c5442;
+    margin:0;
+  }
+  .scenario-card .glyph{
+    position:absolute;
+    top:20px; right:20px;
+    width:34px;height:34px;
+    opacity:.7;
+  }
+
+  /* ---------- preview mock ---------- */
+  .preview{padding:0 0 110px;}
+  .preview-panel{
+    background:var(--ink-800);
+    border:1px solid var(--line-soft);
+    border-radius:8px;
+    padding:0;
+    overflow:hidden;
+  }
+  .preview-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:16px 22px;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .preview-bar span{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:var(--text-faint);
+    letter-spacing:.06em;
+  }
+  .status-pill{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--elev-low);
+    background:rgba(76,122,94,.15);
+    border:1px solid rgba(76,122,94,.4);
+    padding:4px 10px;
+    border-radius:999px;
+  }
+  .preview-body{
+    display:grid;
+    grid-template-columns:1fr 260px;
+    min-height:340px;
+  }
+  .preview-stage{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(198,161,91,.10), transparent 60%),
+      var(--ink-900);
+    cursor:grab;
+    overflow:hidden;
+  }
+  .preview-stage:active{cursor:grabbing;}
+  .preview-stage canvas{display:block;}
+  .preview-empty-hint{
+    position:absolute;
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--text-faint);
+    text-align:center;
+    max-width:220px;
+    line-height:1.6;
+    pointer-events:none;
+  }
+  .drag-hint{
+    position:absolute;
+    bottom:14px; left:50%;
+    transform:translateX(-50%);
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--text-faint);
+    opacity:.7;
+    pointer-events:none;
+  }
+  .preview-side{
+    border-left:1px solid var(--line-soft);
+    padding:22px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--text-soft);
+    display:flex;
+    flex-direction:column;
+  }
+  .preview-side dt{color:var(--text-faint); font-size:10.5px; margin-top:16px; text-transform:uppercase; letter-spacing:.08em;}
+  .preview-side dt:first-child{margin-top:0;}
+  .preview-side dd{margin:4px 0 0; color:var(--text-main);}
+  .download-row{
+    display:flex;
+    gap:8px;
+    margin-top:22px;
+    padding-top:18px;
+    border-top:1px solid var(--line-soft);
+  }
+  .dl-btn{
+    flex:1;
+    text-align:center;
+    background:var(--ink-900);
+    border:1px solid var(--line-soft);
+    color:var(--text-soft);
+    font-family:var(--font-body);
+    font-size:12.5px;
+    font-weight:500;
+    padding:9px 0;
+    border-radius:4px;
+    text-decoration:none;
+    transition:all .15s ease;
+    opacity:.45;
+    pointer-events:none;
+  }
+  .dl-btn.enabled{
+    opacity:1;
+    pointer-events:auto;
+    color:var(--text-main);
+    border-color:var(--elev-low);
+  }
+  .dl-btn.enabled:hover{background:var(--elev-low); color:#fff;}
+  .error-note{
+    margin-top:16px;
+    font-family:var(--font-body);
+    font-size:12.5px;
+    color:#e08f78;
+    background:rgba(192,80,58,.12);
+    border:1px solid rgba(192,80,58,.3);
+    border-radius:4px;
+    padding:10px 12px;
+    display:none;
+    line-height:1.5;
+  }
+  .error-note.show{display:block;}
+
+  /* ---------- footer ---------- */
+  footer{
+    border-top:1px solid var(--line-soft);
+    padding:44px 0 40px;
+    position:relative; z-index:1;
+  }
+  .footer-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .footer-row p{
+    font-size:13px;
+    color:var(--text-faint);
+    margin:0;
+  }
+  .footer-links{
+    display:flex;
+    gap:24px;
+    font-size:13px;
+    color:var(--text-soft);
+  }
+  .footer-links a{text-decoration:none;}
+  .footer-links a:hover{color:var(--text-main);}
+
+  @media (max-width:900px){
+    .hero-grid{grid-template-columns:1fr;}
+    .process-grid{grid-template-columns:1fr;}
+    .precision-layout{grid-template-columns:1fr;}
+    .scenario-grid{grid-template-columns:1fr;}
+    .preview-body{grid-template-columns:1fr;}
+    .preview-side{border-left:none; border-top:1px solid var(--line-soft);}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; transition-duration:.001ms !important;}
+  }
+
+  @keyframes draw{
+    to{stroke-dashoffset:0;}
+  }
+  @keyframes drift{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(-6px);}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+
+<header>
+  <nav>
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 30 30" fill="none">
+        <path d="M2 22L11 8L15 14L19 6L28 22" stroke="#E8622C" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="15" cy="14" r="1.4" fill="#C6A15B"/>
+      </svg>
+      <div>
+        地形塑造
+        <small>TerraForm Studio</small>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="#console">生成台</a>
+      <a href="#process">工作流程</a>
+      <a href="#precision">精度标准</a>
+      <a href="#scenarios">适用场景</a>
+    </div>
+    <a class="nav-cta" href="#console">
+      开始生成
+    </a>
+  </nav>
+</header>
+
+<div class="conn-bar">
+  <div class="conn-bar-inner">
+    <span class="conn-dot checking" id="connDot"></span>
+    <span class="conn-label" id="connLabel">正在检测后端服务…</span>
+    <input type="text" id="apiBaseInput" value="http://127.0.0.1:8000" spellcheck="false" aria-label="后端服务地址">
+    <button id="connCheckBtn">重新检测</button>
+    <span class="conn-hint">按 README 在本地启动 backend 后即可自动连接</span>
+  </div>
+</div>
+
+<main>
+  <!-- HERO -->
+  <section class="hero wrap" id="console">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">AI 地形生成 · 面向课堂与科普场景</div>
+        <h1>把一句话，<br>变成<em>可以转动的地形</em>。</h1>
+        <p class="hero-sub">
+          输入"珠穆朗玛峰""火山海岛""喀斯特峡谷"这样的自然语言描述，系统即可生成带真实高程逻辑、
+          适合课堂讲解与展台展示精度的三维地形模型。
+        </p>
+
+        <div class="console">
+          <div class="console-head">
+            <span>地形描述输入</span>
+            <div class="console-dots"><i></i><i></i><i></i></div>
+          </div>
+          <textarea id="descInput" placeholder="例如：喜马拉雅山脉的雪峰，陡峭的山脊与冰川槽谷，山脚过渡为丘陵草甸……">珠穆朗玛峰，陡峭岩壁与冰川槽谷，山顶常年积雪</textarea>
+
+          <div class="chips" id="chipRow">
+            <span class="chip active" data-preset="everest">珠穆朗玛峰</span>
+            <span class="chip" data-preset="island">火山海岛</span>
+            <span class="chip" data-preset="canyon">喀斯特峡谷</span>
+            <span class="chip" data-preset="dune">沙漠沙丘</span>
+            <span class="chip" data-preset="plateau">高原河谷</span>
+          </div>
+
+          <div class="console-foot">
+            <button class="gen-btn" id="genBtn">
+              <svg viewBox="0 0 20 20" fill="none"><path d="M10 2L12 8L18 10L12 12L10 18L8 12L2 10L8 8L10 2Z" fill="currentColor"/></svg>
+              生成地形模型
+            </button>
+            <div class="meta-row">
+              <span>输出 · STL / OBJ / glTF</span>
+              <span>精度 · 课堂教学级</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-tags">
+          <div>自然语言驱动建模</div>
+          <div>真实高程数据比对</div>
+          <div>可导出 3D 打印</div>
+        </div>
+      </div>
+
+      <div class="art-panel">
+        <div class="art-frame">
+          <div class="art-frame-head">
+            <span>等高线预览 · CONTOUR PREVIEW</span>
+            <span id="readout">N 27°59'17" E 86°55'31" · 8,849 m</span>
+          </div>
+
+          <svg class="contour-svg" viewBox="0 0 460 340" id="contourSvg">
+            <path class="contour-path" id="c1" d="M20 300 C 90 260, 140 270, 190 230 C 230 200, 260 210, 300 180 C 340 150, 370 160, 440 130" stroke="#4C7A5E"/>
+            <path class="contour-path" id="c2" d="M40 280 C 100 245, 150 255, 195 215 C 235 185, 265 195, 305 165 C 345 135, 365 145, 425 118" stroke="#6a8f66"/>
+            <path class="contour-path" id="c3" d="M65 258 C 115 225, 160 235, 200 198 C 238 170, 265 178, 305 150 C 340 122, 360 130, 410 106" stroke="#94a468"/>
+            <path class="contour-path" id="c4" d="M90 232 C 130 202, 168 210, 205 178 C 238 152, 262 158, 300 132 C 332 108, 352 114, 392 92" stroke="#C6A15B"/>
+            <path class="contour-path" id="c5" d="M115 205 C 145 178, 178 184, 210 156 C 238 133, 258 138, 292 114 C 320 92, 338 98, 372 78" stroke="#d6bb7b"/>
+            <path class="contour-path" id="c6" d="M140 178 C 165 155, 190 160, 215 135 C 238 114, 254 118, 282 96 C 305 78, 320 82, 348 64" stroke="#e6d3a3"/>
+            <path class="contour-path" id="c7" d="M165 150 C 185 130, 202 134, 222 113 C 240 96, 252 99, 272 80 C 290 65, 302 68, 322 52" stroke="#ECE6D8"/>
+            <path id="peakMarker" d="M225 60 L 232 46 L 240 58 L 232 40 L 224 54 Z" fill="#ECE6D8" opacity="0.9"/>
+          </svg>
+
+          <div class="legend">
+            <span id="legendMin">0m</span>
+            <div class="legend-bar"></div>
+            <span id="legendMax">8,849m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="preview wrap">
+    <div class="section-head">
+      <div class="eyebrow">模型预览区</div>
+      <h2>生成后的模型将在这里呈现</h2>
+      <p>已接入建模后端：生成请求会实时调用地形生成服务，返回的高程网格在下方以可拖拽旋转的三维模型呈现，并可直接下载 STL / OBJ 用于打印或课件展示。</p>
+    </div>
+    <div class="preview-panel">
+      <div class="preview-bar">
+        <span>MODEL_PREVIEW.viewport</span>
+        <span class="status-pill" id="statusPill">待生成</span>
+      </div>
+      <div class="preview-body">
+        <div class="preview-stage" id="previewStage">
+          <div class="preview-empty-hint" id="emptyHint">还没有生成模型<br>在上方输入描述并点击"生成地形模型"</div>
+          <div class="drag-hint" id="dragHint" style="display:none;">拖动旋转 · 滚轮缩放</div>
+        </div>
+        <div class="preview-side">
+          <dl>
+            <dt>当前描述</dt>
+            <dd id="sideDesc">—</dd>
+            <dt>地貌类型</dt>
+            <dd id="sideType">—</dd>
+            <dt>面片数</dt>
+            <dd id="sideFaces">—</dd>
+            <dt>最高点</dt>
+            <dd id="sideHeight">—</dd>
+          </dl>
+          <div class="download-row">
+            <a class="dl-btn" id="dlStl" href="#" download>下载 STL</a>
+            <a class="dl-btn" id="dlObj" href="#" download>下载 OBJ</a>
+          </div>
+          <div class="error-note" id="errorNote"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="process wrap" id="process">
+    <div class="section-head">
+      <div class="eyebrow">工作流程</div>
+      <h2>从课堂提问到三维教具，三步完成</h2>
+      <p>不需要建模基础，老师和学生用日常语言描述地形特征，即可得到结构准确的教学模型。</p>
+    </div>
+    <div class="process-grid">
+      <div class="process-card">
+        <div class="process-num">01 / 描述</div>
+        <h3>用自然语言描述地形</h3>
+        <p>输入地名、地貌类型或特征描述，例如坡度、植被带、水系走向，系统会解析出关键地形语义。</p>
+      </div>
+      <div class="process-card">
+        <div class="process-num">02 / 生成</div>
+        <h3>比对真实高程数据建模</h3>
+        <p>结合公开地理与高程数据集生成基础地形网格，再按语义描述做细节雕刻与地貌修正。</p>
+      </div>
+      <div class="process-card">
+        <div class="process-num">03 / 探索</div>
+        <h3>课堂查看、讲解、打印</h3>
+        <p>在浏览器中旋转缩放模型辅助讲解，或导出为 STL 文件用于 3D 打印教具与展台模型。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="precision wrap" id="precision">
+    <div class="precision-layout">
+      <table class="spec-table">
+        <tr><td>网格分辨率</td><td class="hi">最高 0.5m / 顶点</td></tr>
+        <tr><td>高程数据来源</td><td>公开卫星高程数据集</td></tr>
+        <tr><td>典型面片数</td><td class="hi">5万 – 40万</td></tr>
+        <tr><td>垂直误差</td><td>&lt; 1.5% 相对高差</td></tr>
+        <tr><td>导出格式</td><td>STL · OBJ · glTF</td></tr>
+        <tr><td>打印适配</td><td>FDM / 光固化均可</td></tr>
+      </table>
+      <div class="precision-text">
+        <div class="eyebrow">精度标准</div>
+        <h2>不是玩具级效果图，<br>是能立在讲台上的教具精度</h2>
+        <p>
+          面向课堂与科普展台的模型，既要在近距离观察下经得起推敲，又要在有限打印尺寸内保留关键地貌特征。
+          我们的生成流程会将语言描述锚定到真实地形数据，避免"看起来像"却经不起提问的想象化建模。
+        </p>
+        <ul class="precision-list">
+          <li>山脊、河谷、盆地等地貌单元保持真实拓扑关系，方便讲解等高线原理</li>
+          <li>关键特征点（山峰、谷底、海岸线）保留可标注坐标与海拔，支持课堂提问核对</li>
+          <li>模型面片密度可按打印尺寸自动调整，兼顾细节与打印耗时</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="scenarios wrap" id="scenarios">
+    <div class="section-head">
+      <div class="eyebrow">适用场景</div>
+      <h2>为课堂、展馆与研学而设计</h2>
+    </div>
+    <div class="scenario-grid">
+      <div class="scenario-card">
+        <svg class="glyph" viewBox="0 0 34 34" fill="none"><path d="M4 26L13 10L17 16L21 8L30 26" stroke="#1D323F" stroke-width="1.4"/></svg>
+        <div class="tag">地理课堂</div>
+        <h3>讲清等高线与地貌成因</h3>
+        <p>课上即时生成对应地形，配合等高线图讲解，帮助学生建立空间概念。</p>
+      </div>
+      <div class="scenario-card">
+        <svg class="glyph" viewBox="0 0 34 34" fill="none"><circle cx="17" cy="17" r="10" stroke="#1D323F" stroke-width="1.4"/><path d="M17 7v20M7 17h20" stroke="#1D323F" stroke-width="1"/></svg>
+        <div class="tag">科普展馆</div>
+        <h3>低成本制作互动展台模型</h3>
+        <p>批量生成典型地貌模型用于展陈与触摸讲解，替代高成本定制沙盘。</p>
+      </div>
+      <div class="scenario-card">
+        <svg class="glyph" viewBox="0 0 34 34" fill="none"><path d="M6 24C10 14 14 10 17 10C20 10 24 14 28 24" stroke="#1D323F" stroke-width="1.4"/></svg>
+        <div class="tag">研学实践</div>
+        <h3>行前预演真实地貌</h3>
+        <p>野外研学前生成目的地地形模型，帮助学生提前理解将要考察的地理环境。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <div class="footer-row">
+    <p>© 2026 地形塑造 TerraForm Studio · 面向教学与科普的 AI 地形生成工具</p>
+    <div class="footer-links">
+      <a href="#console">生成台</a>
+      <a href="#precision">精度标准</a>
+      <a href="#scenarios">适用场景</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const presets = {
+    everest: {
+      text: "珠穆朗玛峰，陡峭岩壁与冰川槽谷，山顶常年积雪",
+      readout: "N 27°59'17\" E 86°55'31\" · 8,849 m",
+      side: "珠穆朗玛峰", height: "8,849 m", faces: "128,400"
+    },
+    island: {
+      text: "热带火山海岛，中央火山口，环岛珊瑚礁与白沙滩",
+      readout: "N 8°30'00\" E 124°15'00\" · 620 m",
+      side: "火山海岛", height: "620 m", faces: "96,200"
+    },
+    canyon: {
+      text: "喀斯特峡谷地貌，垂直崖壁与蜿蜒河流切割",
+      readout: "N 29°18'00\" E 108°02'00\" · 1,420 m",
+      side: "喀斯特峡谷", height: "1,420 m", faces: "154,700"
+    },
+    dune: {
+      text: "沙漠新月形沙丘群，风蚀纹理，低矮起伏",
+      readout: "N 40°05'00\" E 94°40'00\" · 90 m",
+      side: "沙漠沙丘", height: "90 m", faces: "72,300"
+    },
+    plateau: {
+      text: "高原河谷地貌，宽阔谷地与阶梯状台地",
+      readout: "N 33°12'00\" E 96°48'00\" · 4,200 m",
+      side: "高原河谷", height: "4,200 m", faces: "141,000"
+    }
+  };
+
+  const chipRow = document.getElementById('chipRow');
+  const descInput = document.getElementById('descInput');
+  const readout = document.getElementById('readout');
+  const sideDesc = document.getElementById('sideDesc');
+
+  chipRow.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if(!chip) return;
+    [...chipRow.children].forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const p = presets[chip.dataset.preset];
+    if(p){
+      descInput.value = p.text;
+      readout.textContent = p.readout;
+    }
+  });
+
+  const genBtn = document.getElementById('genBtn');
+  const statusPill = document.getElementById('statusPill');
+
+  /* ============ 后端连接管理 ============ */
+  const apiBaseInput = document.getElementById('apiBaseInput');
+  const connDot = document.getElementById('connDot');
+  const connLabel = document.getElementById('connLabel');
+  const connCheckBtn = document.getElementById('connCheckBtn');
+
+  function getApiBase(){
+    return apiBaseInput.value.trim().replace(/\/$/, '');
+  }
+
+  function setConnState(state, text){
+    connDot.className = 'conn-dot ' + state;
+    connLabel.textContent = text;
+  }
+
+  async function checkBackend(){
+    setConnState('checking', '正在检测后端服务…');
+    const base = getApiBase();
+    if(!base){ setConnState('offline', '请填写后端服务地址'); return false; }
+    try{
+      const res = await fetch(base + '/api/health', { method: 'GET' });
+      if(!res.ok) throw new Error('bad status');
+      const data = await res.json();
+      setConnState('online', data.llm_enabled
+        ? `已连接 · 使用真实模型 (${data.model})`
+        : '已连接 · 当前为规则解析降级模式（未配置密钥）');
+      return true;
+    }catch(err){
+      setConnState('offline', '未连接到后端（请先在本地运行 uvicorn app.main:app --port 8000）');
+      return false;
+    }
+  }
+
+  connCheckBtn.addEventListener('click', checkBackend);
+  window.addEventListener('load', checkBackend);
+
+  /* ============ Three.js 三维预览 ============ */
+  const stage = document.getElementById('previewStage');
+  const emptyHint = document.getElementById('emptyHint');
+  const dragHint = document.getElementById('dragHint');
+
+  let renderer, scene, camera, terrainGroup, terrainMesh;
+  let rotY = 0.6, rotX = -0.5, targetRotY = 0.6, autoRotate = true;
+  let dragging = false, lastX = 0, lastY = 0, camDist = 14;
+
+  function initThree(){
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(38, stage.clientWidth / stage.clientHeight, 0.1, 100);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    stage.appendChild(renderer.domElement);
+
+    const ambient = new THREE.AmbientLight(0x8fa6ad, 0.55);
+    scene.add(ambient);
+    const sun = new THREE.DirectionalLight(0xfff4de, 1.1);
+    sun.position.set(6, 10, 4);
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x3a5560, 0.4);
+    fill.position.set(-6, 3, -4);
+    scene.add(fill);
+
+    terrainGroup = new THREE.Group();
+    scene.add(terrainGroup);
+
+    // 初始占位：一个低调的线框锥体，等待第一次真实生成
+    const placeholderGeo = new THREE.ConeGeometry(3.2, 3, 24, 4, true);
+    const placeholderMat = new THREE.MeshBasicMaterial({ color: 0x3a5560, wireframe: true, transparent: true, opacity: 0.5 });
+    terrainMesh = new THREE.Mesh(placeholderGeo, placeholderMat);
+    terrainMesh.position.y = 0.2;
+    terrainGroup.add(terrainMesh);
+
+    animate();
+    window.addEventListener('resize', onResize);
+
+    stage.addEventListener('pointerdown', (e) => {
+      dragging = true; autoRotate = false;
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => dragging = false);
+    window.addEventListener('pointermove', (e) => {
+      if(!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      targetRotY += dx * 0.008;
+      rotX = Math.max(-1.1, Math.min(-0.15, rotX + dy * 0.006));
+    });
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist = Math.max(6, Math.min(26, camDist + e.deltaY * 0.01));
+    }, { passive: false });
+  }
+
+  function onResize(){
+    if(!renderer) return;
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    if(autoRotate) targetRotY += 0.0025;
+    rotY += (targetRotY - rotY) * 0.08;
+    terrainGroup.rotation.y = rotY;
+    terrainGroup.rotation.x = rotX * 0.35;
+    camera.position.set(Math.sin(0) * 0, camDist * 0.55, camDist);
+    camera.lookAt(0, 1, 0);
+    renderer.render(scene, camera);
+  }
+
+  function hexToRgb01(hex){
+    const v = parseInt(hex.replace('#',''), 16);
+    return { r: ((v>>16)&255)/255, g: ((v>>8)&255)/255, b: (v&255)/255 };
+  }
+  const ELEV_LOW = hexToRgb01('#4C7A5E');
+  const ELEV_MID = hexToRgb01('#C6A15B');
+  const ELEV_HIGH = hexToRgb01('#ECE6D8');
+  function lerp(a,b,t){ return a+(b-a)*t; }
+  function elevationColor(t){
+    if(t < 0.5){
+      const k = t/0.5;
+      return { r: lerp(ELEV_LOW.r, ELEV_MID.r, k), g: lerp(ELEV_LOW.g, ELEV_MID.g, k), b: lerp(ELEV_LOW.b, ELEV_MID.b, k) };
+    }else{
+      const k = (t-0.5)/0.5;
+      return { r: lerp(ELEV_MID.r, ELEV_HIGH.r, k), g: lerp(ELEV_MID.g, ELEV_HIGH.g, k), b: lerp(ELEV_MID.b, ELEV_HIGH.b, k) };
+    }
+  }
+
+  function buildTerrainMesh(heights, minH, maxH){
+    const res = heights.length;
+    const size = 9;
+    const geo = new THREE.PlaneGeometry(size, size, res - 1, res - 1);
+    const pos = geo.attributes.position;
+    const range = Math.max(maxH - minH, 1e-6);
+    const heightScale = 3.0;
+    const colors = [];
+
+    for(let j = 0; j < res; j++){
+      for(let i = 0; i < res; i++){
+        const idx = j * res + i;
+        const h = heights[j][i];
+        const t = (h - minH) / range;
+        pos.setZ(idx, t * heightScale);
+        const c = elevationColor(t);
+        colors.push(c.r, c.g, c.b);
+      }
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02, flatShading: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    return mesh;
+  }
+
+  function updatePreviewMesh(heights, minH, maxH){
+    terrainGroup.remove(terrainMesh);
+    terrainMesh.geometry.dispose();
+    terrainMesh.material.dispose();
+    terrainMesh = buildTerrainMesh(heights, minH, maxH);
+    terrainGroup.add(terrainMesh);
+    emptyHint.style.display = 'none';
+    dragHint.style.display = 'block';
+  }
+
+  initThree();
+
+  /* ============ 生成流程：调用真实后端 ============ */
+  const sideType = document.getElementById('sideType');
+  const sideFaces = document.getElementById('sideFaces');
+  const sideHeight = document.getElementById('sideHeight');
+  const dlStl = document.getElementById('dlStl');
+  const dlObj = document.getElementById('dlObj');
+  const errorNote = document.getElementById('errorNote');
+
+  const LANDFORM_LABEL = {
+    mountain: '山峰 / 山脉', island: '海岛', canyon: '峡谷',
+    dune: '沙丘', plateau: '高原 / 台地', hills: '丘陵'
+  };
+
+  function setStatus(state, text){
+    statusPill.textContent = text;
+    const colors = {
+      idle:   ['var(--text-faint)', 'transparent', 'var(--line-soft)'],
+      busy:   ['#C6A15B', 'rgba(198,161,91,.15)', 'rgba(198,161,91,.4)'],
+      ready:  ['#4C7A5E', 'rgba(76,122,94,.15)', 'rgba(76,122,94,.4)'],
+      error:  ['#c0503a', 'rgba(192,80,58,.15)', 'rgba(192,80,58,.4)'],
+    }[state];
+    statusPill.style.color = colors[0];
+    statusPill.style.background = colors[1];
+    statusPill.style.borderColor = colors[2];
+  }
+
+  async function runGenerate(){
+    const description = descInput.value.trim();
+    if(!description){ descInput.focus(); return; }
+
+    errorNote.classList.remove('show');
+    setStatus('busy', '生成中…');
+    genBtn.disabled = true;
+    genBtn.style.opacity = '.7';
+
+    const base = getApiBase();
+    try{
+      const res = await fetch(base + '/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description, resolution: 96 }),
+      });
+      if(!res.ok){
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || `请求失败 (状态码 ${res.status})`);
+      }
+      const data = await res.json();
+
+      setStatus('ready', '预览就绪');
+      sideDesc.textContent = data.params.location_name || (description.length > 14 ? description.slice(0,14)+'…' : description);
+      sideType.textContent = LANDFORM_LABEL[data.params.landform_type] || data.params.landform_type;
+      sideFaces.textContent = data.face_count.toLocaleString('zh-CN');
+      sideHeight.textContent = Math.round(data.max_height_m).toLocaleString('zh-CN') + ' m';
+
+      readout.textContent = (data.params.location_name || '自定义地形') + ' · ' + Math.round(data.max_height_m).toLocaleString('zh-CN') + ' m';
+
+      updatePreviewMesh(data.preview_heights, data.min_height_m, data.max_height_m);
+      updateContours(data.preview_heights, data.min_height_m, data.max_height_m);
+
+      dlStl.href = base + data.download.stl;
+      dlObj.href = base + data.download.obj;
+      dlStl.classList.add('enabled');
+      dlObj.classList.add('enabled');
+
+      document.querySelector('.preview-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }catch(err){
+      setStatus('error', '生成失败');
+      errorNote.textContent = '⚠ ' + (err.message || '无法连接到后端服务') + '。请确认后端已启动，且上方连接状态为“已连接”。';
+      errorNote.classList.add('show');
+    }finally{
+      genBtn.disabled = false;
+      genBtn.style.opacity = '1';
+    }
+  }
+
+
+  // ===== 动态等高线 =====
+  const CONTOUR_COLORS = ['#4C7A5E','#6a8f66','#94a468','#C6A15B','#d6bb7b','#e6d3a3','#ECE6D8'];
+
+  function buildContourSegments(heights, minH, maxH, levels){
+    const n = heights.length;
+    const range = (maxH - minH) || 1e-6;
+    const iso = [];
+    for(let k = 1; k <= levels; k++) iso.push(minH + range*k/(levels+1));
+    const segs = iso.map(() => []);
+    const interp = (v0, v1, lv) => (Math.abs(v1-v0) < 1e-9) ? 0.5 : (lv-v0)/(v1-v0);
+    for(let j = 0; j < n-1; j++){
+      for(let i = 0; i < n-1; i++){
+        const h00 = heights[j][i], h10 = heights[j][i+1], h11 = heights[j+1][i+1], h01 = heights[j+1][i];
+        for(let k = 0; k < iso.length; k++){
+          const lv = iso[k];
+          const idx = (h00>=lv?1:0)|(h10>=lv?2:0)|(h11>=lv?4:0)|(h01>=lv?8:0);
+          if(idx===0 || idx===15) continue;
+          const pT = [i+interp(h00,h10,lv), j];
+          const pR = [i+1, j+interp(h10,h11,lv)];
+          const pB = [i+interp(h01,h11,lv), j+1];
+          const pL = [i, j+interp(h00,h01,lv)];
+          let pairs = [];
+          switch(idx){
+            case 1: case 14: pairs=[[pL,pT]]; break;
+            case 2: case 13: pairs=[[pT,pR]]; break;
+            case 3: case 12: pairs=[[pL,pR]]; break;
+            case 4: case 11: pairs=[[pB,pR]]; break;
+            case 5: pairs=[[pL,pT],[pB,pR]]; break;
+            case 10: pairs=[[pT,pR],[pL,pB]]; break;
+            case 6: case 9: pairs=[[pT,pB]]; break;
+            case 7: case 8: pairs=[[pL,pB]]; break;
+          }
+          pairs.forEach(p => segs[k].push(p));
+        }
+      }
+    }
+    return segs;
+  }
+
+  function joinChains(segments){
+    const used = new Array(segments.length).fill(false);
+    const chains = [];
+    const near = (a,b) => Math.abs(a-b) < 1e-3;
+    for(let i=0;i<segments.length;i++){
+      if(used[i]) continue;
+      used[i]=true;
+      const chain=[segments[i][0],segments[i][1]];
+      let hx=segments[i][1][0], hy=segments[i][1][1], found=true;
+      while(found){
+        found=false;
+        for(let j=0;j<segments.length;j++){
+          if(used[j]) continue;
+          const a=segments[j][0], b=segments[j][1];
+          if(near(a[0],hx)&&near(a[1],hy)){ chain.push(b); hx=b[0]; hy=b[1]; used[j]=true; found=true; }
+          else if(near(b[0],hx)&&near(b[1],hy)){ chain.push(a); hx=a[0]; hy=a[1]; used[j]=true; found=true; }
+        }
+      }
+      if(chain.length>=2) chains.push(chain);
+    }
+    return chains;
+  }
+
+  function smoothChain(pts){
+    if(pts.length<3) return ' L '+pts.slice(1).map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L ');
+    let d='';
+    for(let i=0;i<pts.length-1;i++){
+      const p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      const c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+      const c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+      d+=' C '+c1x.toFixed(1)+' '+c1y.toFixed(1)+', '+c2x.toFixed(1)+' '+c2y.toFixed(1)+', '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+
+  function updateContours(heights, minH, maxH){
+    const svg = document.getElementById('contourSvg');
+    if(!svg) return;
+    const n = heights.length;
+    const sx = 460/(n-1), sy = 340/(n-1);
+    const peak = document.getElementById('peakMarker');
+    const segs = buildContourSegments(heights, minH, maxH, 7);
+
+    svg.querySelectorAll('.contour-path').forEach(p => p.remove());
+
+    segs.forEach((segList,k)=>{
+      joinChains(segList).forEach(chain=>{
+        const pts = chain.map(p=>[p[0]*sx, p[1]*sy]);
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('class','contour-path');
+        path.setAttribute('d','M '+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1)+smoothChain(pts));
+        path.setAttribute('stroke', CONTOUR_COLORS[k % CONTOUR_COLORS.length]);
+        if(peak) svg.insertBefore(path, peak); else svg.appendChild(path);
+      });
+    });
+
+    let mi=0, mj=0, mv=-Infinity;
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++) if(heights[j][i]>mv){ mv=heights[j][i]; mi=i; mj=j; }
+    if(peak) peak.setAttribute('transform','translate('+(mi*sx-232).toFixed(1)+' '+(mj*sy-52).toFixed(1)+')');
+
+    const lm=document.getElementById('legendMin'), lx=document.getElementById('legendMax');
+    if(lm) lm.textContent=Math.round(minH).toLocaleString('zh-CN')+'m';
+    if(lx) lx.textContent=Math.round(maxH).toLocaleString('zh-CN')+'m';
+  }
+
+  genBtn.addEventListener('click', runGenerate);
+
+  // draw-in animation for contour lines on load
+  window.addEventListener('load', () => {
+    document.querySelectorAll('.contour-path').forEach((path, i) => {
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      path.style.animation = `draw 1.4s ease forwards`;
+      path.style.animationDelay = (i * 0.09) + 's';
+    });
+  });
+</script>
+
+</body>
+</html>
+

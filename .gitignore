@@ -1,0 +1,25 @@
+# Secrets / local environment
+.env
+*.env.local
+
+# Python runtime
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+
+# TerraForm Studio runtime artifacts (regenerated at runtime)
+terraform-studio-backend/backend/generated/*.stl
+terraform-studio-backend/backend/generated/*.obj
+terraform-studio-backend/backend/terrain-dem-cache/
+
+# Debug dumps
+terraform-studio-backend/backend/app/_*.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
