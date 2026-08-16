@@ -796,9 +796,9 @@
   <div class="conn-bar-inner">
     <span class="conn-dot checking" id="connDot"></span>
     <span class="conn-label" id="connLabel">正在检测后端服务…</span>
-    <input type="text" id="apiBaseInput" value="http://127.0.0.1:8000" spellcheck="false" aria-label="后端服务地址">
+    <input type="text" id="apiBaseInput" value="" placeholder="后端地址（留空则用当前站点）" spellcheck="false" aria-label="后端服务地址">
     <button id="connCheckBtn">重新检测</button>
-    <span class="conn-hint">按 README 在本地启动 backend 后即可自动连接</span>
+    <span class="conn-hint">留空默认连接当前站点，也可填写独立后端地址</span>
   </div>
 </div>
 
@@ -1060,7 +1060,8 @@
   const connCheckBtn = document.getElementById('connCheckBtn');
 
   function getApiBase(){
-    return apiBaseInput.value.trim().replace(/\/$/, '');
+    const v = apiBaseInput.value.trim().replace(/\/$/, '');
+    return v || window.location.origin;
   }
 
   function setConnState(state, text){
@@ -1081,7 +1082,7 @@
         : '已连接 · 当前为规则解析降级模式（未配置密钥）');
       return true;
     }catch(err){
-      setConnState('offline', '未连接到后端（请先在本地运行 uvicorn app.main:app --port 8000）');
+      setConnState('offline', '未连接到后端服务');
       return false;
     }
   }
@@ -1419,4 +1420,3 @@
 
 </body>
 </html>
-

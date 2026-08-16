@@ -23,3 +23,6 @@ terraform-studio-backend/backend/app/_*.txt
 Thumbs.db
 .idea/
 .vscode/
+
+# Local server logs
+uvicorn_*.log
