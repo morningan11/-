@@ -598,6 +598,7 @@
     border-radius:8px;
     padding:0;
     overflow:hidden;
+    scroll-margin-top:84px;
   }
   .preview-bar{
     display:flex;
@@ -876,7 +877,7 @@
     </div>
   </section>
 
-  <section class="preview wrap">
+  <section class="preview wrap" id="preview">
     <div class="section-head">
       <div class="eyebrow">模型预览区</div>
       <h2>生成后的模型将在这里呈现</h2>
@@ -1254,6 +1255,9 @@
     const description = descInput.value.trim();
     if(!description){ descInput.focus(); return; }
 
+    // 点击生成后立即定位到模型预览面板，让用户看到生成过程和结果
+    document.querySelector('.preview-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
     errorNote.classList.remove('show');
     setStatus('busy', '生成中…');
     genBtn.disabled = true;
@@ -1288,7 +1292,7 @@
       dlStl.classList.add('enabled');
       dlObj.classList.add('enabled');
 
-      document.querySelector('.preview-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.querySelector('.preview-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }catch(err){
       setStatus('error', '生成失败');
       errorNote.textContent = '⚠ ' + (err.message || '无法连接到后端服务') + '。请确认后端已启动，且上方连接状态为“已连接”。';
