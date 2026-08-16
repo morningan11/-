@@ -26,3 +26,7 @@ Thumbs.db
 
 # Local server logs
 uvicorn_*.log
+
+# Local tunnel tool (temporary demo)
+cloudflared.exe
+cloudflared_*.log
